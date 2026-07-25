@@ -11,7 +11,7 @@
     "repo": "https://github.com/coderunknow/The-Magical-World"
   },
   "license": "MIT",
-  "icon": "assets/magicalworld/textures/item/inversion_core.png",
+  "icon": "assets/magicalworld/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": [
@@ -32,5 +32,13 @@
   },
   "suggests": {
     "another-mod": "*"
+  },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.discord": "https://discord.gg/example",
+        "modmenu.sources": "https://github.com/coderunknow/The-Magical-World"
+      }
+    }
   }
 }

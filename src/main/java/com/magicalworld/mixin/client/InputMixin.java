@@ -15,6 +15,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Input.class)
 public class InputMixin {
 
+    private static final boolean IS_NEW_INPUT_SYSTEM;
+    static {
+        boolean found = false;
+        try {
+            Class.forName("net.minecraft.client.input.PlayerInput");
+            found = true;
+        } catch (ClassNotFoundException e) {
+            found = false;
+        }
+        IS_NEW_INPUT_SYSTEM = found;
+    }
+
     @Shadow
     public float movementForward;
 
@@ -23,6 +35,9 @@ public class InputMixin {
 
     @Inject(method = "tick", at = @At(value = "TAIL"))
     private void magicalworld$invertInput(boolean slowDown, float slowDownFactor, CallbackInfo ci) {
+        if (IS_NEW_INPUT_SYSTEM) {
+            return; // New PlayerInput system handles inversion via ClientPlayerEntityMixin; skip here to avoid double inversion
+        }
         InversionType type = ClientInversionState.getCurrent();
         if (type == null || type == InversionType.NONE) return;
 
