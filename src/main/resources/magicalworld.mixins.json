@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.magicalworld.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "magicalworld.refmap.json",
+  "mixins": [],
+  "client": [
+    "client.CameraMixin",
+    "client.GameRendererMixin",
+    "client.InputMixin",
+    "client.KeyboardInputMixin",
+    "client.ClientPlayerEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
