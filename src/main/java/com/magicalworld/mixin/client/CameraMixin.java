@@ -48,12 +48,6 @@ public abstract class CameraMixin {
         float newYaw = InversionMath.transformYaw(originalYaw, type);
         float newPitch = InversionMath.transformPitch(originalPitch, type);
 
-        // Clamp pitch and wrap yaw
-        newPitch = Math.max(-90.0f, Math.min(90.0f, newPitch));
-        newYaw = newYaw % 360.0f;
-        if (newYaw < -180.0f) newYaw += 360.0f;
-        else if (newYaw > 180.0f) newYaw -= 360.0f;
-
         // Only set if changed to avoid recursion loops
         if (newYaw != originalYaw || newPitch != originalPitch) {
             this.setRotation(newYaw, newPitch);

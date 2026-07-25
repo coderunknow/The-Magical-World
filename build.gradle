@@ -23,13 +23,13 @@ repositories {
 }
 
 loom {
+    splitEnvironmentSourceSets()
 
-}
-
-processResources {
-    inputs.property "version", project.version
-    filesMatching("fabric.mod.json") {
-        expand version: project.version
+    mods {
+        "magicalworld" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
     }
 }
 

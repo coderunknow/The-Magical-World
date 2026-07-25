@@ -80,10 +80,6 @@ public enum InversionType {
         return t != null ? t : NONE;
     }
 
-    public static boolean isValidAlias(String alias) {
-        return alias != null && BY_ALIAS.containsKey(alias.toLowerCase(Locale.ROOT));
-    }
-
     public static InversionType fromNameInsensitive(String name) {
         return byName(name);
     }

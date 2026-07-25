@@ -9,9 +9,10 @@
     "client.CameraMixin",
     "client.GameRendererMixin",
     "client.InputMixin",
+    "client.KeyboardInputMixin",
     "client.ClientPlayerEntityMixin"
   ],
   "injectors": {
-    "defaultRequire": 0
+    "defaultRequire": 1
   }
 }

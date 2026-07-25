@@ -11,11 +11,9 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.command.CommandRegistryAccess;
 import net.minecraft.command.CommandSource;
-import net.minecraft.command.argument.EntityArgumentType;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -23,11 +21,15 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
 
 /**
- * Registers /invert <direction> [player] for server and /invert /inversion for client.
+ * Registers /invert <direction> for both dedicated server and integrated client.
+ *
+ * Server aspects:
+ *   /invert <mode> -> sets server state and sends packet to executors.
+ *
+ * Client aspects (for singleplayer or permissive client commands):
+ *   /invert <mode> direct client visual without needing packet, useful for testing.
  */
 public final class InversionCommand {
 
@@ -48,111 +50,75 @@ public final class InversionCommand {
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
         dispatcher.register(
                 CommandManager.literal("invert")
-                        .requires(src -> src.hasPermissionLevel(2) || src.getEntity() != null)
+                        .requires(src -> src.hasPermissionLevel(2) || src.getEntity() != null) // allow non-op players for fun, but server command usually requires 2
                         .then(CommandManager.argument("direction", StringArgumentType.word())
                                 .suggests(SERVER_SUGGESTIONS)
-                                .executes(ctx -> executeServer(ctx, StringArgumentType.getString(ctx, "direction"), null))
-                                .then(CommandManager.argument("player", EntityArgumentType.players())
-                                        .executes(ctx -> executeServer(ctx,
-                                                StringArgumentType.getString(ctx, "direction"),
-                                                EntityArgumentType.getPlayers(ctx, "player")))
-                                )
+                                .executes(InversionCommand::executeServer)
                         )
-                        .executes(ctx -> showCurrent(ctx))
+                        .executes(ctx -> {
+                            // no arg -> show current
+                            ServerCommandSource source = ctx.getSource();
+                            if (source.getEntity() instanceof ServerPlayerEntity sp) {
+                                InversionType cur = ServerInversionState.get(sp.getUuid());
+                                source.sendFeedback(() -> Text.literal("Current inversion: " + cur.getDisplayName()).formatted(Formatting.YELLOW), false);
+                                return 1;
+                            }
+                            source.sendFeedback(() -> Text.literal("Usage: /invert <upside_down|mirror_x|mirror_z|total_reversal|none>").formatted(Formatting.RED), false);
+                            return 0;
+                        })
         );
     }
 
-    private static int showCurrent(CommandContext<ServerCommandSource> ctx) {
-        ServerCommandSource source = ctx.getSource();
-        if (source.getEntity() instanceof ServerPlayerEntity sp) {
-            InversionType cur = ServerInversionState.get(sp.getUuid());
-            source.sendFeedback(() -> Text.literal("Current inversion: " + cur.getDisplayName()).formatted(Formatting.YELLOW), false);
-            return 1;
-        }
-        source.sendFeedback(() -> Text.literal("Usage: /invert <upside_down|mirror_x|mirror_z|total_reversal|none> [player]").formatted(Formatting.RED), false);
-        return 0;
-    }
-
-    private static int executeServer(CommandContext<ServerCommandSource> ctx, String dirArg, Collection<ServerPlayerEntity> targets) {
-        if (!InversionType.isValidAlias(dirArg)) {
-            ctx.getSource().sendFeedback(() -> Text.literal("Unknown inversion direction: " + dirArg + ". Valid directions: upside_down, mirror_x, mirror_z, total_reversal, none").formatted(Formatting.RED), false);
-            return 0;
-        }
+    private static int executeServer(CommandContext<ServerCommandSource> ctx) {
+        String dirArg = StringArgumentType.getString(ctx, "direction");
         InversionType type = InversionType.byName(dirArg);
+
+        // validate - if user typed invalid and byName returned NONE but input wasn't none alias, we still treat as NONE? Allow but inform.
         ServerCommandSource source = ctx.getSource();
-        if (targets != null && !targets.isEmpty()) {
-            for (ServerPlayerEntity player : targets) {
-                ServerInversionState.set(player.getUuid(), type);
-                ServerPlayNetworking.send(player, new InversionPayload(type));
-            }
-            source.sendFeedback(() -> Text.literal("Set inversion to ")
-                    .append(Text.literal(type.getDisplayName()).formatted(Formatting.AQUA, Formatting.BOLD))
-                    .append(Text.literal(" for " + targets.size() + " player(s)")), true);
-            return 1;
-        }
+
         if (source.getEntity() instanceof ServerPlayerEntity player) {
             ServerInversionState.set(player.getUuid(), type);
             ServerPlayNetworking.send(player, new InversionPayload(type));
             source.sendFeedback(() -> Text.literal("Set inversion to ")
                     .append(Text.literal(type.getDisplayName()).formatted(Formatting.AQUA, Formatting.BOLD))
                     .append(Text.literal(" for " + player.getName().getString())), true);
-            return 1;
-        }
-        // Console executed without player target -> apply to all online players
-        if (source.getServer() != null) {
-            Collection<ServerPlayerEntity> all = source.getServer().getPlayerManager().getPlayerList();
-            for (ServerPlayerEntity p : all) {
-                ServerInversionState.set(p.getUuid(), type);
-                ServerPlayNetworking.send(p, new InversionPayload(type));
-                p.sendMessage(Text.literal("Server set inversion to " + type.getDisplayName()).formatted(Formatting.YELLOW), false);
-            }
-            source.sendFeedback(() -> Text.literal("Server set inversion to ")
-                    .append(Text.literal(type.getDisplayName()).formatted(Formatting.AQUA, Formatting.BOLD))
-                    .append(Text.literal(" for all online players (" + all.size() + ")")), true);
         } else {
+            // console executed - apply to all? For simplicity, feedback only, since console has no player to invert
             source.sendFeedback(() -> Text.literal("Inversion command executed for type: " + type.getDisplayName() + " (applies to executing player only)").formatted(Formatting.GRAY), false);
+            // If console wants to apply to all, could iterate. We'll apply to all online players for console convenience
+            if (source.getServer() != null) {
+                for (ServerPlayerEntity p : source.getServer().getPlayerManager().getPlayerList()) {
+                    ServerInversionState.set(p.getUuid(), type);
+                    ServerPlayNetworking.send(p, new InversionPayload(type));
+                    p.sendMessage(Text.literal("Server set inversion to " + type.getDisplayName()).formatted(Formatting.YELLOW), false);
+                }
+            }
         }
         return 1;
     }
 
+    // Client command registration helper - called from client initializer
+
     public static void registerClient() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            // Register both /invert and /inversion
             dispatcher.register(
                     ClientCommandManager.literal("invert")
                             .then(ClientCommandManager.argument("direction", StringArgumentType.word())
                                     .suggests(CLIENT_SUGGESTIONS)
-                                    .executes(ctx -> executeClient(ctx, StringArgumentType.getString(ctx, "direction")))
+                                    .executes(ctx -> {
+                                        String dir = StringArgumentType.getString(ctx, "direction");
+                                        InversionType type = InversionType.byName(dir);
+                                        ClientInversionState.setCurrent(type);
+                                        ctx.getSource().sendFeedback(Text.literal("Client inversion set to " + type.getDisplayName()).formatted(Formatting.GREEN));
+                                        return 1;
+                                    })
                             )
-                            .executes(ctx -> executeClientNoArg(ctx))
-            );
-            dispatcher.register(
-                    ClientCommandManager.literal("inversion")
-                            .then(ClientCommandManager.argument("direction", StringArgumentType.word())
-                                    .suggests(CLIENT_SUGGESTIONS)
-                                    .executes(ctx -> executeClient(ctx, StringArgumentType.getString(ctx, "direction")))
-                            )
-                            .executes(ctx -> executeClientNoArg(ctx))
+                            .executes(ctx -> {
+                                InversionType cur = ClientInversionState.getCurrent();
+                                ctx.getSource().sendFeedback(Text.literal("Current client inversion: " + cur.getDisplayName()).formatted(Formatting.YELLOW));
+                                return 1;
+                            })
             );
         });
-    }
-
-    private static int executeClient(CommandContext<FabricClientCommandSource> ctx, String dir) {
-        if (!InversionType.isValidAlias(dir)) {
-            ctx.getSource().sendFeedback(Text.literal("Unknown inversion direction: " + dir + ". Valid: upside_down, mirror_x, mirror_z, total_reversal, none").formatted(Formatting.RED));
-            return 0;
-        }
-        InversionType type = InversionType.byName(dir);
-        ClientInversionState.setCurrent(type);
-        ClientPlayNetworking.send(new InversionPayload(type));
-        ctx.getSource().sendFeedback(Text.literal("Client inversion set to " + type.getDisplayName()).formatted(Formatting.GREEN));
-        return 1;
-    }
-
-    private static int executeClientNoArg(CommandContext<FabricClientCommandSource> ctx) {
-        InversionType cur = ClientInversionState.getCurrent();
-        ClientPlayNetworking.send(new InversionPayload(cur));
-        ctx.getSource().sendFeedback(Text.literal("Current client inversion: " + cur.getDisplayName()).formatted(Formatting.YELLOW));
-        return 1;
     }
 }
