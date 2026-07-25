@@ -1,0 +1,12 @@
+{
+  "item.magicalworld.inversion_core": "Inversion Core",
+  "item.magicalworld.inversion_core.tooltip": "Right-click to cycle world inversion",
+  "item.magicalworld.inversion_core.tooltip.shift": "Sneak + Right-click to reset",
+  "command.magicalworld.invert.success": "Set inversion to %s",
+  "command.magicalworld.invert.current": "Current inversion: %s",
+  "text.magicalworld.inversion.none": "Normal",
+  "text.magicalworld.inversion.upside_down": "Upside-Down (Y)",
+  "text.magicalworld.inversion.mirror_x": "Mirror X (East-West)",
+  "text.magicalworld.inversion.mirror_z": "Mirror Z (North-South)",
+  "text.magicalworld.inversion.total_reversal": "Total Reversal"
+}

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "magicalworld",
+  "version": "${version}",
+  "name": "The Magical World - World Inversion",
+  "description": "A Fabric 1.21.8 mod that introduces dynamic four-directional world inversion (Upside-Down Y, Mirror X East-West, Mirror Z North-South, Total Reversal) via command /invert and the Inversion Core item.",
+  "authors": [
+    "CoderUnknow"
+  ],
+  "contact": {
+    "repo": "https://github.com/coderunknow/The-Magical-World"
+  },
+  "license": "MIT",
+  "icon": "assets/magicalworld/textures/item/inversion_core.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.magicalworld.MagicalWorldMod"
+    ],
+    "client": [
+      "com.magicalworld.MagicalWorldModClient"
+    ]
+  },
+  "mixins": [
+    "magicalworld.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.14",
+    "fabric-api": "*",
+    "java": ">=21",
+    "minecraft": "1.21.8"
+  },
+  "suggests": {
+    "another-mod": "*"
+  }
+}
