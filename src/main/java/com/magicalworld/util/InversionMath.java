@@ -19,14 +19,15 @@ public final class InversionMath {
             case MIRROR_X -> -originalYaw;
             case MIRROR_Z -> 180.0f - originalYaw;
             case TOTAL_REVERSAL -> originalYaw + 180.0f;
-            case UPSIDE_DOWN -> originalYaw + 180.0f; // upside down still flips yaw to keep forward direction when rolled 180
+            case UPSIDE_DOWN -> originalYaw; // pure roll, yaw unchanged
             default -> originalYaw;
         };
     }
 
     public static float transformPitch(float originalPitch, InversionType type) {
         return switch (type) {
-            case UPSIDE_DOWN, TOTAL_REVERSAL -> -originalPitch;
+            case TOTAL_REVERSAL -> -originalPitch; // total reversal inverts pitch
+            case UPSIDE_DOWN -> originalPitch; // pure roll, pitch unchanged
             case MIRROR_X, MIRROR_Z -> originalPitch; // mirrors keep pitch
             default -> originalPitch;
         };
